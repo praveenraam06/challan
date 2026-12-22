@@ -108,7 +108,7 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
 <div class="noprint ed" style="padding:8px 12px"><button id="add">Add item</button> <label style="margin-left:12px"><input type="checkbox" id="incl"> Rates include GST</label></div>
 <div class="foot"><div><div class="note">Total in words</div><div class="words" id="words"></div><br><div class="note">Notes</div><div class="blk"><textarea data-k="notes" rows="2" aria-label="Notes"></textarea></div></div><div class="sum" id="sum"></div></div>
 <div class="signs"><div><h4>Received by</h4><div id="recv" class="note">Signed by the recipient after the link is opened.</div></div>
-<div><h4 id="forx"></h4><div id="seal"></div><div id="sealset" class="noprint ed"><input id="code" aria-label="Seal code" placeholder="Paste your seal code" autocomplete="off" spellcheck="false"><div class="acts" style="margin-top:6px"><button id="sealbtn">Add seal</button><button id="sealfile">Choose draft file</button></div><p class="note" style="margin:6px 0">Choosing a draft adds the seal and leaves this challan as it is.</p><input type="file" id="sfile" accept=".json,application/json" hidden></div><label id="sigl">Authorised signatory<input data-k="signer" placeholder="Name (optional)"></label></div></div>
+<div><h4 id="forx"></h4><div id="seal"></div><div id="sealset" class="noprint ed"><input id="code" aria-label="Seal code" placeholder="Paste your seal code" autocomplete="off" spellcheck="false"><div class="acts" style="margin-top:6px"><button id="sealbtn">Add seal</button><button id="sealfile">Choose draft file</button></div><p class="err" id="sealmsg" role="alert" style="margin:6px 0;font-weight:700"></p><p class="note" style="margin:6px 0">Choosing a draft adds the seal and leaves this challan as it is.</p><input type="file" id="sfile" accept=".json,application/json" hidden></div><label id="sigl">Authorised signatory<input data-k="signer" placeholder="Name (optional)"></label></div></div>
 <div class="fp" id="fp" hidden></div>
 </div></main>
 
@@ -210,11 +210,12 @@ const showSeal=async()=>{const k=D.k,box=$('seal');sealed=false;let img=null;
   let t='';new Uint8Array(p).forEach(x=>t+=String.fromCharCode(x));img=el('img',{alt:'Seal of Versa Growth Ventures',src:'data:image/png;base64,'+btoa(t)});await img.decode();sealed=true;if(!view)store.set('challan-seal',k)}catch{img=null}
  box.replaceChildren(...(img?[img]:[]));$('sealset').hidden=view||sealed;return sealed};
 $('sealfile').onclick=()=>$('sfile').click();
-$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('code').value=await f.text();$('sealbtn').click()};
-$('sealbtn').onclick=async()=>{const o=D.k;const v=$('code').value;D.k=(v.match(/"k"\s*:\s*"([\w-]{22})"/)||v.match(/(?<![\w-])[\w-]{22}(?![\w-])/)||[])[1]||(v.match(/(?<![\w-])[\w-]{22}(?![\w-])/)||[''])[0];
- if(!crypto.subtle){D.k=o;say('This browser can’t unlock the seal here. Open the page in Chrome, or from its hosted https address.');return}
- if(!D.k){D.k=o;say('A seal code is 22 characters long. The easiest way is to click Choose draft file and pick teleflex-draft.json.');return}
-if(await showSeal()){$('code').value='';changed()}else{D.k=o;$('code').value='';say('That code does not match this page. Click Choose draft file and pick the latest teleflex-draft.json.')}};
+$('sfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const t=await f.text();$('code').value='';if(!/"k"\s*:\s*"[\w-]{22}"/.test(t)){sm('This draft has no seal code in it. It was probably saved before the seal was added. Choose the newest one, or paste the seal code instead.');return}$('code').value=t;$('sealbtn').click()};
+const sm=t=>$('sealmsg').textContent=t;
+$('sealbtn').onclick=async()=>{sm('');const o=D.k;const v=$('code').value;D.k=(v.match(/"k"\s*:\s*"([\w-]{22})"/)||v.match(/(?<![\w-])[\w-]{22}(?![\w-])/)||[])[1]||(v.match(/(?<![\w-])[\w-]{22}(?![\w-])/)||[''])[0];
+ if(!crypto.subtle){D.k=o;sm('This browser can’t unlock the seal here. Open the page in Chrome, or from its hosted https address.');return}
+ if(!D.k){D.k=o;$('code').value='';sm('A seal code is 22 characters long. The easiest way is to click Choose draft file and pick teleflex-draft.json.');return}
+if(await showSeal()){$('code').value='';changed()}else{D.k=o;$('code').value='';sm('That code does not match this page. Click Choose draft file and pick the latest teleflex-draft.json.')}};
 $('add').onclick=()=>{D.items.push({d:'',h:'',q:'',r:'',g:'5'});rows();changed()};
 $('incl').onchange=e=>{D.incl=e.target.checked;changed()};
 const mark=()=>$('copytxt').textContent=$('copy').value.toUpperCase();$('copy').onchange=mark;mark();

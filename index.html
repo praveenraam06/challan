@@ -71,13 +71,26 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
  thead{display:none}tr{display:block;border-top:1px solid var(--rule);padding:6px 12px}
  td{display:grid;grid-template-columns:110px 1fr;gap:8px;border:0!important;padding:2px 0;text-align:left}
  td::before{content:attr(data-l);color:var(--soft)}td input[data-k]{text-align:left}
- .bar b{width:100%}
+ .bar b{width:100%}.bar>div>button,.bar>div>select,.panel .acts>*{flex:1 1 auto;justify-content:center}#edacts{width:100%}#edacts>*{flex:1;justify-content:center}
+ .panel{border-radius:0}.top>div:last-child{order:-1}.top img{width:150px}
+ td:first-child{display:none}.view tr{padding:10px 12px}.signs>div{min-height:0}#sign{width:100%;justify-content:center;font-size:18px}
 }
 @page{size:A4;margin:10mm}
+/* Sizes follow the paper width (cqw), because iPhones lay out print pages narrower than computers do */
 @media print{
- body{background:#fff;font-size:12px}.bar,.panel,.noprint{display:none!important}
- .paper{margin:0;padding:0;max-width:none}.sheet{break-inside:auto}tr,.signs,.foot{break-inside:avoid}
+ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ body{background:#fff}.bar,.panel,.noprint{display:none!important}
+ .paper{margin:0;padding:0 2px;max-width:none;container-type:inline-size}
+ .sheet{font-size:10px;font-size:1.62cqw;line-height:1.4;break-inside:avoid}tr,.signs,.foot,.top{break-inside:avoid}
+ .top{grid-template-columns:15em minmax(0,1fr) max-content;gap:1em;padding:1em;align-items:start}
+ .top img{width:14em}.top h1{font-size:2.1em;align-self:auto}.copy{font-size:.85em}
+ .strong{font-size:1.25em}h3,th,.signs h4,.sum b{font-size:1em}.sum b{font-size:1.2em}
+ h3{padding:.4em 1em}.meta>div,.to,.foot>div,.signs>div{padding:.7em 1em}
+ .meta label{grid-template-columns:9em minmax(0,1fr);gap:.6em}
+ th,td{padding:.45em .7em}.signs>div{min-height:0}.signs svg{height:7.5em;max-width:22em}
+ #seal img{width:11em;height:11em}.fp{font-size:.85em;padding:.5em 1em}
  [data-k]:is(input,textarea,select){background:none;border-color:transparent;padding:0;appearance:none;resize:none}
+ a{color:inherit}
  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 </style></head><body>
@@ -106,7 +119,7 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
 <h3>Deliver to</h3><div class="to blk"><input class="strong" data-k="rname" aria-label="Recipient business name" placeholder="Recipient business name"><textarea data-k="raddr" rows="4" aria-label="Recipient address and GSTIN" placeholder="Address and GSTIN"></textarea></div>
 <table><thead><tr><th>#</th><th class="l">Item and description</th><th>HSN/SAC</th><th>Qty</th><th>Rate (₹)</th><th>GST %</th><th>Amount (₹)</th><th class="noprint ed"></th></tr></thead><tbody id="rows"></tbody></table>
 <div class="noprint ed" style="padding:8px 12px"><button id="add">Add item</button> <label style="margin-left:12px"><input type="checkbox" id="incl"> Rates include GST</label></div>
-<div class="foot"><div><div class="note">Total in words</div><div class="words" id="words"></div><br><div class="note">Notes</div><div class="blk"><textarea data-k="notes" rows="2" aria-label="Notes"></textarea></div></div><div class="sum" id="sum"></div></div>
+<div class="foot"><div><div class="note">Total in words</div><div class="words" id="words"></div><div id="notes"><br><div class="note">Notes</div><div class="blk"><textarea data-k="notes" rows="2" aria-label="Notes"></textarea></div></div></div><div class="sum" id="sum"></div></div>
 <div class="signs"><div><h4>Received by</h4><div id="recv" class="note">Signed by the recipient after the link is opened.</div></div>
 <div><h4 id="forx"></h4><div id="seal"></div><div id="sealset" class="noprint ed"><input id="code" aria-label="Seal code" placeholder="Paste your seal code" autocomplete="off" spellcheck="false"><div class="acts" style="margin-top:6px"><button id="sealbtn">Add seal</button><button id="sealfile">Choose draft file</button></div><p class="err" id="sealmsg" role="alert" style="margin:6px 0;font-weight:700"></p><p class="note" style="margin:6px 0">Choosing a draft adds the seal and leaves this challan as it is.</p><input type="file" id="sfile" accept=".json,application/json" hidden></div><label id="sigl">Authorised signatory<input data-k="signer" placeholder="Name (optional)"></label></div></div>
 <div class="fp" id="fp" hidden></div>
@@ -114,7 +127,7 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
 
 <section class="panel" id="signbox" hidden><h2>Confirm and sign</h2><p>Check the challan above against the goods, then sign here.</p>
 <div class="form"><label>Your name<input id="r_name" autocomplete="name" maxlength="80"></label><label>Designation (optional)<input id="r_role" maxlength="80"></label>
-<label>Mobile number<input id="r_mob" type="tel" autocomplete="tel" maxlength="16"></label><label>Quantity received<input id="r_qty" maxlength="80"></label>
+<label>Mobile number<input id="r_mob" type="tel" autocomplete="tel" maxlength="16"></label><label>Quantity received<input id="r_qty" maxlength="80" placeholder="e.g. 100 pieces in 5 boxes"></label>
 <label style="grid-column:1/-1">Damage or shortage (optional)<input id="r_rem" maxlength="300"></label></div>
 <div id="otp" class="otp" hidden><strong>Verify your mobile number</strong><p class="note" id="omsg" role="status">We’ll text you a code. MSG91 sends the SMS.</p>
 <div id="cap"></div><div class="acts" id="ocode" hidden><input id="o_code" aria-label="Code from the SMS" placeholder="Code from the SMS" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="ook" class="go">Confirm code</button><button id="ore">Resend</button></div><button id="osend">Send code</button></div>
@@ -237,7 +250,7 @@ $('make').onclick=async()=>{const bad=!D.no.trim()?'Enter the challan number.':!
 
 /* ---------- Recipient and signed views ---------- */
 const when=t=>new Date(t).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST';
-const lock=()=>{view=true;document.querySelectorAll('.ed,#edacts,#make').forEach(x=>x.hidden=true);$('copy').hidden=true;fill();$('sigl').hidden=!D.signer;return showSeal()};
+const lock=()=>{view=true;document.body.classList.add('view');$('notes').hidden=!D.notes.trim();document.querySelectorAll('.ed,#edacts,#make').forEach(x=>x.hidden=true);$('copy').hidden=true;fill();$('sigl').hidden=!D.signer;return showSeal()};
 const showSigned=async()=>{const h=await print256(D),b=$('recv');b.className='';b.replaceChildren(svg(R.sig));
  ['Signed by: '+R.name+(R.role?', '+R.role:''),'Mobile: '+R.mob+[' (not verified by OTP)',' (OTP entered, not confirmed by server)',' (verified by OTP)'][R.otp],'Quantity received: '+R.qty,R.rem?'Damage or shortage: '+R.rem:'No damage or shortage reported','Signed: '+when(R.at)].forEach(t=>b.append(el('div',{textContent:t})));
  const g=el('div',{textContent:R.loc?'Location: ':'Location: not shared'});if(R.loc)g.append(el('a',{href:mapUrl(R.loc),target:'_blank',rel:'noopener',textContent:R.loc[0]+', '+R.loc[1]}),' (within about '+R.loc[2]+' m)');b.append(g);

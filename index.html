@@ -3,10 +3,12 @@
 <title>Delivery challan</title>
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="darkreader-lock">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <style>
-:root{--ink:#17201f;--soft:#5b6766;--rule:#9aa3a2;--fill:#f1f3f4;--go:#0b6b63;--edit:#fff8df;--bad:#a81e2d}
+:root{color-scheme:light only;--ink:#17201f;--soft:#5b6766;--rule:#9aa3a2;--fill:#f1f3f4;--go:#0b6b63;--edit:#fff8df;--bad:#a81e2d}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:#e3e9e8;color:var(--ink);font:15px/1.45 Arial,Helvetica,sans-serif}
@@ -196,7 +198,7 @@ const pad=(c,get,done)=>{c.width=600;c.height=200;const g=c.getContext('2d');let
  c.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch{}[x,y]=at(e);k=[x,y];get().push(k);draw()};
  c.onpointermove=e=>{if(!k)return;const[a,b]=at(e);if(Math.hypot(a-x,b-y)<4)return;k.push(a-x,b-y);x=a;y=b;draw()};
  c.onpointerup=c.onpointercancel=()=>{if(k){k=null;done?.()}};return draw};
-const inked=a=>a.reduce((n,s)=>n+s.length,0)>=12;
+const inked=a=>a.reduce((n,s)=>{for(let i=2;i+1<s.length;i+=2)n+=Math.hypot(s[i],s[i+1]);return n},0)>=200;
 
 /* ---------- Draw the challan ---------- */
 const field=(i,k,p={})=>{const x=el('input',{value:i[k],...p});x.dataset.k='';x.oninput=()=>{i[k]=x.value;changed()};return x};
@@ -256,7 +258,7 @@ const showSigned=async()=>{const h=await print256(D),b=$('recv');b.className='';
  const g=el('div',{textContent:R.loc?'Location: ':'Location: not shared'});if(R.loc)g.append(el('a',{href:mapUrl(R.loc),target:'_blank',rel:'noopener',textContent:R.loc[0]+', '+R.loc[1]}),' (within about '+R.loc[2]+' m)');b.append(g);
  $('fp').textContent='Electronically signed. Challan fingerprint (SHA-256): '+h;$('fp').hidden=false;$('signbox').hidden=true;$('status').hidden=false;$('mode').textContent='Signed challan';return h};
 $('sign').onclick=async()=>{const r={name:$('r_name').value.trim(),role:$('r_role').value.trim(),mob:$('r_mob').value.trim(),qty:$('r_qty').value.trim(),rem:$('r_rem').value.trim(),at:Date.now(),sig:rs,loc,otp:ov&&ov.mob===ten()?ov.level:0};
- const bad=!r.name?'Enter your name.':!/^(?:91|0)?[6-9]\d{9}$/.test(r.mob.replace(/\D/g,''))?'Enter a valid 10-digit Indian mobile number.':!r.qty?'Enter the quantity you received.':!inked(rs)?'Draw your signature in the box.':!$('r_ok').checked?'Tick the box to confirm you received the goods.':'';
+ const bad=(r.name.match(/\p{L}/gu)||[]).length<3?'Enter your full name.':!/^(?:91|0)?[6-9]\d{9}$/.test(r.mob.replace(/\D/g,''))?'Enter a valid 10-digit Indian mobile number.':!r.qty?'Enter the quantity you received.':!inked(rs)?'Draw your full signature in the box.':!$('r_ok').checked?'Tick the box to confirm you received the goods.':'';
  $('rmsg').textContent=bad;if(bad)return;$('copy').hidden=false;$('sign').disabled=true;$('otp').hidden=true;$('gps').disabled=true;R=cleanR(r);const u=base()+'#s='+await enc({d:D,r:R}),h=await showSigned();history.replaceState(null,'',u);
  const s=share(u,'Signed delivery challan '+D.no,'Delivery challan '+D.no+' signed by '+R.name+'. Quantity received: '+R.qty+'. Signed copy:',CONFIG.email);
  const c=el('button',{textContent:'Copy signed link'});c.onclick=()=>copy(c,u);const p=el('button',{textContent:'Save PDF'});p.onclick=()=>window.print();

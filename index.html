@@ -146,11 +146,13 @@ const CONFIG={
  endpoint:'https://script.google.com/macros/s/AKfycbwigrTboWOQhWHARZMX48DCRnc8C8o5T_aYWyt4byqgwmd1x41tLwpY-RbDQuCiDtYO/exec',                              // optional: Google Apps Script web app URL (see README)
  locationRequired:true,                      // false makes location optional
  otp:{widgetId:'366c76737744343736343837',tokenAuth:'602746TkXrMMEqV6b2ace85P1'}, // MSG91 widget. Never put the account Authkey here
- seller:{sname:'Versa Growth Ventures',saddr:'The Flavor Bag\n1023, KRS Gowda Extension\nHMT Layout, Nagasandra\nBengaluru Karnataka 560073\nIndia\nGSTIN: 29BWKPV9746B1ZT\nFSSAI: 11224331000699\nPhone: +918047496600\nemail: contact@theflavorbag.com'}
+ seller:{sname:'Versa Growth Ventures',saddr:'The Flavor Bag\n527/B, Regus Tejas Arcade, Ward 9, Dr. Rajkumar Road, 2nd Stage, Rajajinagar\nBengaluru Karnataka 560073\nIndia\nGSTIN: 29BWKPV9746B1ZT\nFSSAI: 11224331000699\nPhone: +918047496600\nemail: contact@theflavorbag.com'},
+ oldAddress:'The Flavor Bag\n1023, KRS Gowda Extension\nHMT Layout, Nagasandra\nBengaluru Karnataka 560073\nIndia\nGSTIN: 29BWKPV9746B1ZT\nFSSAI: 11224331000699\nPhone: +918047496600\nemail: contact@theflavorbag.com' // drafts that still have this address are updated when opened
 };
 const STATES='01 Jammu and Kashmir|02 Himachal Pradesh|03 Punjab|04 Chandigarh|05 Uttarakhand|06 Haryana|07 Delhi|08 Rajasthan|09 Uttar Pradesh|10 Bihar|11 Sikkim|12 Arunachal Pradesh|13 Nagaland|14 Manipur|15 Mizoram|16 Tripura|17 Meghalaya|18 Assam|19 West Bengal|20 Jharkhand|21 Odisha|22 Chhattisgarh|23 Madhya Pradesh|24 Gujarat|26 Dadra and Nagar Haveli and Daman and Diu|27 Maharashtra|29 Karnataka|30 Goa|31 Lakshadweep|32 Kerala|33 Tamil Nadu|34 Puducherry|35 Andaman and Nicobar Islands|36 Telangana|37 Andhra Pradesh|38 Ladakh'.split('|').map(s=>s.slice(3)+' ('+s.slice(0,2)+')').sort();
 const $=i=>document.getElementById(i),el=(t,p={})=>Object.assign(document.createElement(t),p);
 const KEYS=['sname','saddr','no','date','ref','pos','type','eway','rname','raddr','notes','signer'];
+const moved=d=>{if(d.saddr===CONFIG.oldAddress)d.saddr=CONFIG.seller.saddr;return d};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const blank=()=>({v:1,...CONFIG.seller,no:'',date:today(),ref:'',pos:'Karnataka (29)',type:'Others',eway:'',rname:'',raddr:'',notes:'',signer:'',incl:true,items:[{d:'',h:'',q:'',r:'',g:'5'}],k:store.get('challan-seal','')});
 const inr=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round((n+Number.EPSILON)*100)/100;
@@ -242,7 +244,7 @@ $('new').onclick=()=>{if(!confirm('Start a new challan? Save the draft first if 
 const down=(name,txt)=>{const a=el('a',{href:URL.createObjectURL(new Blob([txt],{type:'application/json'})),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 $('keep').onclick=()=>down('challan-'+(D.no||'draft').replace(/[^\w-]+/g,'-')+'.json',JSON.stringify(D,null,1));
 $('open').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.items))throw 0;D=clean(o);if(!D.k)D.k=store.get('challan-seal','');fill();changed();say('')}catch{say('That file is not a challan draft.')}};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.items))throw 0;D=moved(clean(o));if(!D.k)D.k=store.get('challan-seal','');fill();changed();say('')}catch{say('That file is not a challan draft.')}};
 
 const share=(u,subj,body,to)=>({wa:'https://wa.me/?text='+encodeURIComponent(body+'\n'+u),em:'mailto:'+(to||'')+'?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body+'\n\n'+u)});
 const copy=async(b,t)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy failed'}setTimeout(()=>b.textContent=o,1800)};
@@ -301,7 +303,7 @@ $('gps').onclick=async()=>{const m=$('gpsmsg'),b=$('gps');
  catch(e){m.textContent=(e.code===1?'Location is blocked for this page. Reload the page, tap Share my location, then tap Allow. If your phone doesn’t ask, turn on location for your browser in the phone’s settings, then reload.':'Your location could not be found. Turn on location on your phone, move closer to a window or door, and try again.')+skip}
  b.disabled=false};
 (async()=>{const m=location.hash.match(/^#([cs])=([\w-]+)$/);
- if(!m){D=clean({...blank(),...store.get('challan-draft',{})});if(!D.date)D.date=today();fill();return}
+ if(!m){D=moved(clean({...blank(),...store.get('challan-draft',{})}));if(!D.date)D.date=today();fill();return}
  try{const o=await dec(m[2]);if(m[1]==='c'){D=clean(o);await lock();$('mode').textContent='Challan for your signature';$('recv').textContent='Awaiting signature';$('signbox').hidden=false;$('otp').hidden=!CONFIG.otp.widgetId||location.protocol==='file:';const d=pad($('rc'),()=>rs);$('rcl').onclick=()=>{rs=[];d()}}
   else{D=clean(o.d);R=cleanR(o.r);await lock();const h=await showSigned(),L=store.get('challan-issued',{}),k=L[h],diff=!k&&Object.values(L).some(x=>x.no===D.no);
    $('sth').textContent='Signed by '+R.name+' on '+when(R.at);$('stp').textContent=k?'This matches challan '+k.no+' issued from this browser. Nothing in it has changed.':diff?'Warning: this does not match the challan '+D.no+' you issued from this browser. Its details have changed.':'If you issued this challan, open this link in the browser you created it with to check that nothing has changed.'}}

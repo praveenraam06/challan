@@ -134,7 +134,7 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
 <div id="otp" class="otp" hidden><strong>Verify your mobile number</strong><p class="note" id="omsg" role="status">We’ll text you a code. MSG91 sends the SMS.</p>
 <div id="cap"></div><div class="acts" id="ocode" hidden><input id="o_code" aria-label="Code from the SMS" placeholder="Code from the SMS" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="ook" class="go">Confirm code</button><button id="ore">Resend</button></div><button id="osend">Send code</button></div>
 <strong>Your signature</strong><canvas id="rc" aria-label="Your signature" style="margin-top:4px"></canvas><button id="rcl" style="margin-top:6px">Clear</button>
-<div style="margin-top:14px"><button id="gps">Add my location (optional)</button><p class="note" id="gpsmsg" role="status" style="margin:6px 0 0">Records where you signed, once. It will be visible to anyone who has the signed copy.</p></div>
+<div style="margin-top:14px"><strong>Your location</strong><p class="note" style="margin:2px 0 8px">Recorded once, to show where the goods were received. Anyone who has the signed copy can see it.</p><button id="gps">Share my location</button><p id="gpsmsg" role="status" style="margin:8px 0 0"></p></div>
 <label class="tick"><input type="checkbox" id="r_ok"><span>I received the goods in the quantity written above, and I agree to sign this challan electronically.</span></label>
 <p class="msg err" id="rmsg" role="alert"></p><button class="go" id="sign">Sign challan</button></section>
 
@@ -144,6 +144,7 @@ canvas{display:block;width:100%;max-width:480px;aspect-ratio:3;border:1px solid 
 const CONFIG={
  email:'contact@theflavorbag.com',          // signed copies are emailed here
  endpoint:'https://script.google.com/macros/s/AKfycbwigrTboWOQhWHARZMX48DCRnc8C8o5T_aYWyt4byqgwmd1x41tLwpY-RbDQuCiDtYO/exec',                              // optional: Google Apps Script web app URL (see README)
+ locationRequired:true,                      // false makes location optional
  otp:{widgetId:'366c76737744343736343837',tokenAuth:'602746TkXrMMEqV6b2ace85P1'}, // MSG91 widget. Never put the account Authkey here
  seller:{sname:'Versa Growth Ventures',saddr:'The Flavor Bag\n1023, KRS Gowda Extension\nHMT Layout, Nagasandra\nBengaluru Karnataka 560073\nIndia\nGSTIN: 29BWKPV9746B1ZT\nFSSAI: 11224331000699\nPhone: +918047496600\nemail: contact@theflavorbag.com'}
 };
@@ -258,7 +259,7 @@ const showSigned=async()=>{const h=await print256(D),b=$('recv');b.className='';
  const g=el('div',{textContent:R.loc?'Location: ':'Location: not shared'});if(R.loc)g.append(el('a',{href:mapUrl(R.loc),target:'_blank',rel:'noopener',textContent:R.loc[0]+', '+R.loc[1]}),' (within about '+R.loc[2]+' m)');b.append(g);
  $('fp').textContent='Electronically signed. Challan fingerprint (SHA-256): '+h;$('fp').hidden=false;$('signbox').hidden=true;$('status').hidden=false;$('mode').textContent='Signed challan';return h};
 $('sign').onclick=async()=>{const r={name:$('r_name').value.trim(),role:$('r_role').value.trim(),mob:$('r_mob').value.trim(),qty:$('r_qty').value.trim(),rem:$('r_rem').value.trim(),at:Date.now(),sig:rs,loc,otp:ov&&ov.mob===ten()?ov.level:0};
- const bad=(r.name.match(/\p{L}/gu)||[]).length<3?'Enter your full name.':!/^(?:91|0)?[6-9]\d{9}$/.test(r.mob.replace(/\D/g,''))?'Enter a valid 10-digit Indian mobile number.':!r.qty?'Enter the quantity you received.':!inked(rs)?'Draw your full signature in the box.':!$('r_ok').checked?'Tick the box to confirm you received the goods.':'';
+ const bad=(r.name.match(/\p{L}/gu)||[]).length<3?'Enter your full name.':!/^(?:91|0)?[6-9]\d{9}$/.test(r.mob.replace(/\D/g,''))?'Enter a valid 10-digit Indian mobile number.':!r.qty?'Enter the quantity you received.':!inked(rs)?'Draw your full signature in the box.':CONFIG.locationRequired&&!loc?'Tap Share my location before signing.':!$('r_ok').checked?'Tick the box to confirm you received the goods.':'';
  $('rmsg').textContent=bad;if(bad)return;$('copy').hidden=false;$('sign').disabled=true;$('otp').hidden=true;$('gps').disabled=true;R=cleanR(r);const u=base()+'#s='+await enc({d:D,r:R}),h=await showSigned();history.replaceState(null,'',u);
  const s=share(u,'Signed delivery challan '+D.no,'Delivery challan '+D.no+' signed by '+R.name+'. Quantity received: '+R.qty+'. Signed copy:',CONFIG.email);
  const c=el('button',{textContent:'Copy signed link'});c.onclick=()=>copy(c,u);const p=el('button',{textContent:'Save PDF'});p.onclick=()=>window.print();
@@ -289,12 +290,16 @@ $('ook').onclick=async()=>{const c=$('o_code').value.replace(/\D/g,'');if(c.leng
  const mob=sentTo,token=(JSON.stringify(d).match(/[\w-]+\.[\w-]+\.[\w-]+/)||[''])[0];ov={mob,level:1,ticket:''};
  if(CONFIG.endpoint)try{const j=await(await fetch(CONFIG.endpoint,{method:'POST',body:JSON.stringify({act:'verify',token,mob,hash:await print256(D)})})).json();if(j.ok&&j.ticket)ov={mob,level:2,ticket:j.ticket}}catch{}
  $('ocode').hidden=true;$('cap').hidden=true;b.disabled=false;om(ov.level===2?mob+' is verified.':CONFIG.endpoint?'Code accepted, but our server could not confirm it. You can still sign.':'Code accepted for '+mob+'.')};
-$('gps').onclick=()=>{const m=$('gpsmsg'),b=$('gps');
- if(loc){loc=null;b.textContent='Add my location (optional)';m.textContent='Location removed.';return}
- if(!navigator.geolocation||!isSecureContext){m.textContent='Location isn’t available here. You can still sign without it.';return}
- b.disabled=true;m.textContent='Finding your location…';
- navigator.geolocation.getCurrentPosition(p=>{loc=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5),Math.round(p.coords.accuracy)];b.disabled=false;b.textContent='Remove location';m.textContent='Location added: '+loc[0]+', '+loc[1]+' (within about '+loc[2]+' m).'},
-  e=>{b.disabled=false;m.textContent=(e.code===1?'Location permission was not given.':'Your location could not be found.')+' You can still sign without it.'},{enableHighAccuracy:true,timeout:15000,maximumAge:0})};
+const locate=o=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,o));
+const skip=CONFIG.locationRequired?'':' You can still sign without it.';
+$('gps').onclick=async()=>{const m=$('gpsmsg'),b=$('gps');
+ if(loc){loc=null;b.textContent='Share my location';m.textContent='Location removed.';return}
+ if(!navigator.geolocation||!isSecureContext){m.textContent='This browser can’t share a location. Open the link in Safari or Chrome.'+skip;return}
+ b.disabled=true;m.textContent='Finding your location. Tap Allow if your phone asks.';
+ try{let p;try{p=await locate({enableHighAccuracy:true,timeout:15000,maximumAge:0})}catch(e){if(e.code===1)throw e;m.textContent='Still looking…';p=await locate({enableHighAccuracy:false,timeout:15000,maximumAge:60000})}
+  loc=[+p.coords.latitude.toFixed(5),+p.coords.longitude.toFixed(5),Math.round(p.coords.accuracy)];b.textContent='Remove location';m.textContent='Location added: '+loc[0]+', '+loc[1]+' (within about '+loc[2]+' m).'}
+ catch(e){m.textContent=(e.code===1?'Location is blocked for this page. Reload the page, tap Share my location, then tap Allow. If your phone doesn’t ask, turn on location for your browser in the phone’s settings, then reload.':'Your location could not be found. Turn on location on your phone, move closer to a window or door, and try again.')+skip}
+ b.disabled=false};
 (async()=>{const m=location.hash.match(/^#([cs])=([\w-]+)$/);
  if(!m){D=clean({...blank(),...store.get('challan-draft',{})});if(!D.date)D.date=today();fill();return}
  try{const o=await dec(m[2]);if(m[1]==='c'){D=clean(o);await lock();$('mode').textContent='Challan for your signature';$('recv').textContent='Awaiting signature';$('signbox').hidden=false;$('otp').hidden=!CONFIG.otp.widgetId||location.protocol==='file:';const d=pad($('rc'),()=>rs);$('rcl').onclick=()=>{rs=[];d()}}
